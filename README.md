@@ -22,7 +22,7 @@ Bu proje, **Arduino Mega** ve **4 adet BTS7960B (IBT-2)** motor sürücü kullan
 
 ## Donanım Şeması
 
-![Devre Şeması](son%20hali_.png)
+![Devre Şeması](schematic.png)
 
 ## Dosya Yapısı
 
