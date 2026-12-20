@@ -1,0 +1,93 @@
+/MANTIK/
+Motorların her biri ayrı ayrı zorlanma düzeyi %50yi bulursa (maks çekebileceği akıma oranlı çektiği akım) 24V'a geçecek,
+bu sınırın altında %5o'nin yani 12V çekecek
+
+/GÜÇKAYNAĞI/
+24V 50A kaynak gerekiyor (arduino mega 9V ile beslenecek)
+
+Matematik (Teorik Sınır):4 Motor * 10A (Anma/Zorlanma Akımı) = 40 Amper. Yani robotun en zorlandığı an tam 40A çekecek.
+Mühendislik (Güvenlik Payı):Bir sistemi tam sınırında (40A ihtiyaca 40A kaynak) çalıştırmak risklidir. Kaynak ısınır, verim düşer.Bu yüzden %20-%25 güvenlik payı ekledik. 40A + %25 ~= 50A .
+
+/SİGORTA/
+40A araçlarda kullanılan tarzda bıçak sigorta gerekli (Automative Blade Fuse) sonradan artırılabilir 
+ 
+Neden "Bıçak Sigorta" (Blade Fuse) Kullanmalıyız?
+Yüksek Akım Kapasitesi: 40A akımı ısınmadan, gevşemeden taşıyabilir. Temas yüzeyi geniştir.
+DC Uyumluluğu: 32V'a kadar çalışır (Senin 24V sistemin için mükemmel).
+Titreşime Dayanıklı: Robot hareket edince yerinden oynamaz.
+Renk Kodu: 40 Amper olanlar genellikle Turuncu renktedir. (Standart ATO/ATC boyutu alınmalı)
+
+Oto sigortalarının (Bıçak sigorta) güzel bir özelliği daha vardır: "Slow Blow" (Yavaş Atma) karakteristiği.
+40A'lik bir sigortadan 45A geçirirsen hemen "çıt" diye atmaz, atması 15-20 saniye sürer.
+Ancak 80A geçirirsen (Kısa devre) "tak" diye 0.1 saniyede atar.
+Bu tolerans, robotun rampada anlık zorlanmaları için yeterlidir.
+
+/BAĞLANTISAL/
+Eğer sürücüden arduino mega akım değeri okumazsa:
+Bu konu biraz teknik, BTS7960B modülünün yapısıyla ilgili.Olay Ne? 
+Sürücüdeki R_IS ve L_IS pinleri aslında dışarıya Akım (Amper) verir. Ama Arduino sadece Voltaj (Volt) okuyabilir. Ohm kanununa göre (V = I * R), akımı voltaja çevirmek için bir dirence ihtiyaç vardır.
+İyi Haber: Piyasada satılan o siyah/kırmızı büyük soğutuculu BTS7960 modüllerinin (IBT-2) üzerinde genellikle bu direnç fabrikasyon olarak lehimlidir (Genelde 1kΩ - 10kΩ arası).
+Ne Yapmalısın?Önce Dirençsiz Dene: Şu anki kurulumunda R_IS pinini doğrudan Arduino'nun A0 pinine bağladın ya, bu şekilde sistemi çalıştır.Seri Portu İzle: Kod çalışırken ekranda "Okunan Değer" kısmında mantıklı sayılar (0 ile 1023 arasında değişen, yük bindirince artan sayılar) görüyorsan ekstra dirence ihtiyacın YOKTUR. Modülün içindeki direnç işini yapıyordur.Eğer Ekranda Hep 0 veya Çok Düşük Sayılar Varsa: O zaman harici direnç gerekir.Nereye: Arduino'nun o analog pini (örn: A0) ile GND arasına.Değeri: 1kΩ veya 10kΩ bir direnç. (Buna "Pull-down direnci" denir).
+
+/KOD/
+Bir Şey Değişebilir (İleride):
+Sistemi kurup çalıştırdığında sadece LOAD_THRESHOLD_ON = 350 sayısını değiştirmen gerekebilir.
+Eğer motorlar çok çabuk 24V'a geçiyorsa bu sayıyı artırırsın (örn: 500).
+Eğer motorlar zorlansa bile 24V'a geçmiyorsa bu sayıyı azaltırsın (örn: 200).
+
+
+! GÜNCELLEME NOTU (V2 - Kod İyileştirmeleri)
+- Gürültü ve İlk Kalkış Filtresi: DC motorların ilk kalkışta çektiği anlık yüksek akım (inrush current) veya elektriksel gürültü nedeniyle sistemin hemen 24V moduna sıçramaması için son 5 okumanın ortalamasını alan "hareketli ortalama" (getFilteredCurrent) filtresi eklendi.
+- Yön Bazlı Akım Okuma: Motor ileri dönerken (direction == 1) yalnızca R_IS, geri dönerken (direction == -1) yalnızca L_IS pini okunarak boşta kalan pinin gürültüsünün ölçümü etkilemesi engellendi.
+- Açılış Güvenliği ve Seri Port: setup() içinde PWM pinleri başlangıçta 0'a çekildi; direction == 0 durumunda boosted bayrağı sıfırlanıyor. Tüm 4 motorun anlık akım ve voltaj modu tek satırda Seri Port'tan izlenebilir hale getirildi.
+
+
+------------------------------------------------------------
+ENGLISH VERSION
+------------------------------------------------------------
+
+/LOGIC/
+If each motor's individual load level reaches 50% (ratio of drawn current to its max stall current), it will switch to 24V;
+below this threshold (under 50%), it will operate at 12V.
+
+/POWER SUPPLY/
+A 24V 50A power supply is required (Arduino Mega will be powered with 9V).
+
+Math (Theoretical Limit): 4 Motors * 10A (Nominal/Load Current) = 40 Amps. This means the robot will draw exactly 40A under maximum load.
+Engineering (Safety Margin): Running a system right at its limit (40A supply for 40A demand) is risky. The supply heats up and efficiency drops. Therefore, we added a 20%–25% safety margin: 40A + 25% ~= 50A.
+
+/FUSE/
+A 40A automotive-style blade fuse is required (can be upgraded later if needed).
+
+Why Should We Use a "Blade Fuse"?
+High Current Capacity: Can carry 40A without overheating or loosening. It has a wide contact surface.
+DC Compatibility: Rated up to 32V (ideal for a 24V system).
+Vibration Resistant: Will not come loose when the robot moves.
+Color Code: 40A fuses are typically Orange (use standard ATO/ATC size).
+
+Automotive blade fuses also have a great feature: a "Slow-Blow" characteristic.
+If you pass 45A through a 40A fuse, it won't blow immediately; it takes about 15–20 seconds.
+However, if you pass 80A (short circuit), it blows instantly in about 0.1 seconds.
+This tolerance is sufficient for brief load spikes when the robot climbs a ramp.
+
+/WIRING & CURRENT SENSING/
+If the Arduino Mega does not read current values from the driver:
+This is a technical detail related to how the BTS7960B module works. What's happening?
+The R_IS and L_IS pins on the driver actually output current (Amps), whereas the Arduino can only read voltage (Volts). By Ohm's law (V = I * R), a resistor is needed to convert current into voltage.
+Good News: Most commercially sold large black/red heatsinked BTS7960 modules (IBT-2) already have this resistor soldered at the factory (typically between 1 kΩ and 10 kΩ).
+What Should You Do? Test Without a Resistor First: Connect the R_IS pin directly to Arduino's A0 pin as in the current setup and run the system. Monitor the Serial Port: If you see reasonable numbers ("Read Value" changing between 0 and 1023 and increasing under load), you DO NOT need an external resistor—the onboard resistor is doing its job. If the readings are always 0 or very low, then you need an external resistor.
+Where: Between the analog input pin on the Arduino (e.g., A0) and GND.
+Value: A 1 kΩ or 10 kΩ resistor (called a "pull-down resistor").
+
+/CODE/
+What You May Need to Adjust Later:
+After building and running the system, you may only need to tune the LOAD_THRESHOLD_ON = 350 value.
+If the motors switch to 24V too quickly, increase this value (e.g., 500).
+If the motors do not switch to 24V even under heavy load, decrease this value (e.g., 200).
+```[cite: 4]
+
+! UPDATE NOTE (V2 - Code Improvements)
+- Noise & Inrush Current Filter: A 5-sample moving average filter (getFilteredCurrent) was added to prevent brief startup current spikes or electrical noise from prematurely switching the motors to 24V mode.
+- Direction-Specific Current Sensing: The code now reads only R_IS when moving forward (direction == 1) and only L_IS when reversing (direction == -1), preventing noise on the inactive pin from affecting the measurement.
+- Startup Safety & Serial Monitor: PWM pins are explicitly initialized to 0 in setup(), and the boosted flag resets when direction == 0. The live current and voltage mode of all 4 motors can now be monitored on a single line in the Serial Monitor.
+
